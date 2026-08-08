@@ -465,6 +465,8 @@ vk::detail::DispatchLoaderDynamic GraphicsContext::dispatchLoaderDynamic;
 
 GraphicsContext::GraphicsContext(Window& window)
 {
+   dispatchLoaderDynamic.init();
+
    vk::ApplicationInfo applicationInfo = vk::ApplicationInfo()
       .setPApplicationName(FORGE_PROJECT_NAME)
       .setApplicationVersion(VK_MAKE_VERSION(FORGE_VERSION_MAJOR, FORGE_VERSION_MINOR, FORGE_VERSION_PATCH))
@@ -491,7 +493,7 @@ GraphicsContext::GraphicsContext(Window& window)
 #endif // FORGE_WITH_VALIDATION_LAYERS
 
    instance = vk::createInstance(createInfo);
-   dispatchLoaderDynamic.init(instance, vk::Device());
+   dispatchLoaderDynamic.init(instance);
 
 #if FORGE_WITH_VALIDATION_LAYERS
 #  define FIND_VULKAN_FUNCTION(instance, name) reinterpret_cast<PFN_##name>(window.getInstanceProcAddress(instance, #name))
