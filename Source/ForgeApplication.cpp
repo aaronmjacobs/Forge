@@ -1,6 +1,7 @@
 #include "ForgeApplication.h"
 
 #include "Core/Assert.h"
+#include "Core/Enum.h"
 
 #include "Graphics/DebugUtils.h"
 #include "Graphics/GraphicsContext.h"
@@ -44,7 +45,7 @@ namespace
       const char* kReleaseCursor = "ReleaseCursor";
 
       const char* kToggleHDR = "ToggleHDR";
-      const char* kToggleTonemapper = "ToggleTonemapper";
+      const char* kRotateTonemapper = "RotateTonemapper";
       const char* kToggleLabels = "ToggleLabels";
    }
 
@@ -91,7 +92,6 @@ ForgeApplication::~ForgeApplication()
 void ForgeApplication::run()
 {
    static const double kMaxDeltaTime = 0.2;
-   static const double kFrameRateReportInterval = 0.25;
 
    double lastTime = glfwGetTime();
    while (!window->shouldClose())
@@ -183,7 +183,7 @@ void ForgeApplication::render()
       resourceManager->update();
    }
 
-   vk::CommandBuffer commandBuffer = commandBuffers[swapchainIndex];
+   vk::CommandBuffer commandBuffer = commandBuffers[frameIndex];
    {
       vk::CommandBufferBeginInfo commandBufferBeginInfo = vk::CommandBufferBeginInfo()
          .setFlags(vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
@@ -198,7 +198,7 @@ void ForgeApplication::render()
    std::array<vk::PipelineStageFlags, 1> waitStages = { vk::PipelineStageFlagBits::eColorAttachmentOutput };
    static_assert(waitSemaphores.size() == waitStages.size(), "Wait semaphores and wait stages must be parallel arrays");
 
-   std::array<vk::Semaphore, 1> signalSemaphores = { renderFinishedSemaphores[frameIndex] };
+   std::array<vk::Semaphore, 1> signalSemaphores = { renderFinishedSemaphores[swapchainIndex] };
    vk::SubmitInfo submitInfo = vk::SubmitInfo()
       .setWaitSemaphores(waitSemaphores)
       .setPWaitDstStageMask(waitStages.data())
@@ -397,32 +397,15 @@ void ForgeApplication::initializeRenderer()
       }
    });
 
-   inputManager.createButtonMapping(InputActions::kToggleTonemapper, KeyChord(Key::T), {}, {});
-   inputManager.bindButtonMapping(InputActions::kToggleTonemapper, [this](bool pressed)
+   inputManager.createButtonMapping(InputActions::kRotateTonemapper, KeyChord(Key::T), {}, {});
+   inputManager.bindButtonMapping(InputActions::kRotateTonemapper, [this](bool pressed)
    {
       if (pressed)
       {
+         static const int kNumAlgorithms = Enum::cast(TonemappingAlgorithm::DoubleFine) + 1;
+
          RenderSettings newRenderSettings = renderSettings;
-         switch (renderSettings.tonemapSettings.algorithm)
-         {
-         case TonemappingAlgorithm::None:
-            newRenderSettings.tonemapSettings.algorithm = TonemappingAlgorithm::Curve;
-            break;
-         case TonemappingAlgorithm::Curve:
-            newRenderSettings.tonemapSettings.algorithm = TonemappingAlgorithm::Reinhard;
-            break;
-         case TonemappingAlgorithm::Reinhard:
-            newRenderSettings.tonemapSettings.algorithm = TonemappingAlgorithm::TonyMcMapface;
-            break;
-         case TonemappingAlgorithm::TonyMcMapface:
-            newRenderSettings.tonemapSettings.algorithm = TonemappingAlgorithm::DoubleFine;
-            break;
-         case TonemappingAlgorithm::DoubleFine:
-            newRenderSettings.tonemapSettings.algorithm = TonemappingAlgorithm::None;
-            break;
-         default:
-            break;
-         }
+         newRenderSettings.tonemapSettings.algorithm = static_cast<TonemappingAlgorithm>((Enum::cast(renderSettings.tonemapSettings.algorithm) + 1) % kNumAlgorithms);
          updateRenderSettings(newRenderSettings);
       }
    });
@@ -496,24 +479,34 @@ void ForgeApplication::terminateCommandBuffers(bool keepPoolAlive)
 void ForgeApplication::initializeSyncObjects()
 {
    imageAvailableSemaphores.resize(GraphicsContext::kMaxFramesInFlight);
-   renderFinishedSemaphores.resize(GraphicsContext::kMaxFramesInFlight);
-   frameFences.resize(GraphicsContext::kMaxFramesInFlight);
-   swapchainFences.resize(swapchain->getImageCount());
-
-   vk::SemaphoreCreateInfo semaphoreCreateInfo;
-   vk::FenceCreateInfo fenceCreateInfo = vk::FenceCreateInfo()
-      .setFlags(vk::FenceCreateFlagBits::eSignaled);
-
-   for (uint32_t i = 0; i < GraphicsContext::kMaxFramesInFlight; ++i)
+   for (vk::Semaphore& imageAvailableSemaphore : imageAvailableSemaphores)
    {
-      imageAvailableSemaphores[i] = context->getDevice().createSemaphore(semaphoreCreateInfo);
-      renderFinishedSemaphores[i] = context->getDevice().createSemaphore(semaphoreCreateInfo);
-      frameFences[i] = context->getDevice().createFence(fenceCreateInfo);
+      imageAvailableSemaphore = context->getDevice().createSemaphore(vk::SemaphoreCreateInfo{});
    }
+
+   renderFinishedSemaphores.resize(swapchain->getImageCount());
+   for (vk::Semaphore& renderFinishedSemaphore : renderFinishedSemaphores)
+   {
+      renderFinishedSemaphore = context->getDevice().createSemaphore(vk::SemaphoreCreateInfo{});
+   }
+
+   frameFences.resize(GraphicsContext::kMaxFramesInFlight);
+   for (vk::Fence& frameFence : frameFences)
+   {
+      vk::FenceCreateInfo fenceCreateInfo = vk::FenceCreateInfo()
+         .setFlags(vk::FenceCreateFlagBits::eSignaled);
+
+      frameFence = context->getDevice().createFence(fenceCreateInfo);
+   }
+
+   // Swapchain fences are copied from the frame fences
+   swapchainFences.resize(swapchain->getImageCount());
 }
 
 void ForgeApplication::terminateSyncObjects()
 {
+   swapchainFences.clear();
+
    for (vk::Fence frameFence : frameFences)
    {
       context->getDevice().destroyFence(frameFence);
