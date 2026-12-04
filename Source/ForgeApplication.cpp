@@ -246,16 +246,17 @@ bool ForgeApplication::recreateSwapchain()
 
    context->getDevice().waitIdle();
 
+   terminateSyncObjects();
    terminateCommandBuffers(true);
    terminateSwapchain();
 
    initializeSwapchain();
-   swapchainFences.resize(swapchain->getImageCount());
-
-   renderer->onSwapchainRecreated();
    initializeCommandBuffers();
+   initializeSyncObjects();
 
    framebufferSizeChanged = false;
+
+   renderer->onSwapchainRecreated();
 
    return true;
 }
