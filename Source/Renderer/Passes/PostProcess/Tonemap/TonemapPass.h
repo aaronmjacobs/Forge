@@ -26,6 +26,8 @@ struct TonemapUniformData
    alignas(4) float paperWhiteNits = 0.0f;
    alignas(4) float peakBrightnessNits = 0.0f;
 
+   alignas(4) float linearBrightnessScale = 1.0f;
+
    alignas(8) glm::vec2 toeAndInv = glm::vec2(0.0f, 0.0f);
    alignas(4) float shoulder = 0.0f;
    alignas(4) float hotspot = 0.0f;

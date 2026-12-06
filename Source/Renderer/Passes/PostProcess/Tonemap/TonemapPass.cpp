@@ -214,10 +214,14 @@ void TonemapPass::render(vk::CommandBuffer commandBuffer, Texture& outputTexture
 
       device.updateDescriptorSets(descriptorWrites, {});
 
+      static const float kLinearBrightnessScale_scRGB = kDefaultPaperWhiteNits / kReferenceNits_scRGB;
+      const bool scRGB = outputColorSpace == vk::ColorSpaceKHR::eExtendedSrgbLinearEXT || outputColorSpace == vk::ColorSpaceKHR::eExtendedSrgbNonlinearEXT;
+
       TonemapUniformData uniformData;
       uniformData.bloomStrength = settings.bloomStrength;
       uniformData.paperWhiteNits = settings.paperWhiteNits;
       uniformData.peakBrightnessNits = settings.peakBrightnessNits;
+      uniformData.linearBrightnessScale = scRGB ? kLinearBrightnessScale_scRGB : 1.0f;
       uniformData.toeAndInv = glm::vec2(settings.toe, 1.0f / glm::max(settings.toe, 1.0e-7f));
       uniformData.shoulder = settings.shoulder;
       uniformData.hotspot = settings.hotspot;

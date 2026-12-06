@@ -37,6 +37,8 @@ layout(std430, set = 0, binding = 4) uniform TonemapData
    float paperWhiteNits;
    float peakBrightnessNits;
 
+   float linearBrightnessScale;
+
    vec2 ToeAndInv;
    float Shoulder;
    float Hotspot;
@@ -205,6 +207,11 @@ vec3 TestPattern(vec2 UV, float Power, float Bands)
 // Double Fine code end
 ////////////////////////////////////////////////////////////////////////////////
 
+vec3 applyLinearBrightnessScale(vec3 linear)
+{
+   return linear * vec3(params.linearBrightnessScale);
+}
+
 vec3 linearToSRGB(vec3 linear)
 {
    vec3 low = linear * 12.92;
@@ -320,6 +327,11 @@ vec3 convertGamut(vec3 color)
 
 vec3 applyTransferFunction(vec3 color)
 {
+   if (kTransferFunction == kTransferFunction_Linear)
+   {
+      return applyLinearBrightnessScale(color);
+   }
+
    if (kTransferFunction == kTransferFunction_sRGB)
    {
       return linearToSRGB(color);

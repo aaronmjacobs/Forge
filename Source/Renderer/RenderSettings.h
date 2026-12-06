@@ -49,6 +49,10 @@ constexpr float kDefaultPaperWhiteNits = 240.0f;
 // Most HDR displays are 1000 nits
 constexpr float kDefaultPeakBrightnessNits = 1000.0f;
 
+// "For example, scRGB (1.0, 1.0, 1.0) encodes the standard D65 white at 80 nits; but scRGB (12.5, 12.5, 12.5) encodes the same D65 white at a much brighter 1000 nits."
+// https://learn.microsoft.com/en-us/windows/win32/direct3darticles/high-dynamic-range
+constexpr float kReferenceNits_scRGB = 80.0f;
+
 #elif FORGE_PLATFORM_MACOS
 
 // macOS seems to have a fixed paper white of 100 nits
@@ -57,6 +61,9 @@ constexpr float kDefaultPaperWhiteNits = 100.0f;
 // Apple's Mini LED Macbook Pro laptops go up to 1600 nits
 constexpr float kDefaultPeakBrightnessNits = 1600.0f;
 
+// macOS treats 1.0 as the reference white level, not a fixed number of nits
+constexpr float kReferenceNits_scRGB = kDefaultPaperWhiteNits;
+
 #else
 
 // 203 nits is the standard reference level
@@ -64,6 +71,10 @@ constexpr float kDefaultPaperWhiteNits = 203.0f;
 
 // Most HDR displays are 1000 nits
 constexpr float kDefaultPeakBrightnessNits = 1000.0f;
+
+// Linux appears to match Windows (and the specification)
+// https://registry.color.org/rgb-registry/srgb
+constexpr float kReferenceNits_scRGB = 80.0f;
 
 #endif
 
